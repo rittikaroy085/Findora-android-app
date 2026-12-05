@@ -17,7 +17,9 @@ def text_feed():
     rows = [[49406, 320, 1125, 539, 320, 1929, 49407]]  # "a photo of a dog"
     rng = np.random.default_rng(1)
     for _ in range(4):
-        rows.append([49406] + rng.integers(300, 40000, int(rng.integers(4, 12))).tolist() +)
+                end_tok = [49407]
+        rows.append([49406] + rng.integers(300, 40000, int(rng.integers(4, 12))).tolist() + end_tok)
+
 
     ids = np.full((len(rows), 77), 49407, np.int64); am = np.zeros_like(ids)
     for i, r in enumerate(rows): ids[i, :len(r)] = r; am[i, :len(r)] = 1
