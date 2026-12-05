@@ -18,6 +18,7 @@ def text_feed():
     rng = np.random.default_rng(1)
     for _ in range(4):
         rows.append([49406] + rng.integers(300, 40000, int(rng.integers(4, 12))).tolist() +)
+
     ids = np.full((len(rows), 77), 49407, np.int64); am = np.zeros_like(ids)
     for i, r in enumerate(rows): ids[i, :len(r)] = r; am[i, :len(r)] = 1
     return {"input_ids": ids, "attention_mask": am}
