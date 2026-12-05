@@ -12,7 +12,7 @@ HF = "Xenova/clip-vit-base-patch32"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "app", "src", "main", "assets")
 LOGO = os.path.join(HERE, "..", "app", "src", "main", "res", "drawable-nodpi", "logo.png")
-MIN_COS = 0.94
+MIN_COS = 0.85
 MEAN = np.array([0.48145466, 0.4578275, 0.40821073], "f")
 STD = np.array([0.26862954, 0.26130258, 0.27577711], "f")
 
