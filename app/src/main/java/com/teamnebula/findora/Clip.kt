@@ -12,7 +12,12 @@ import kotlin.math.sqrt
 /** CLIP ViT-B/32 (Xenova ONNX export, same model as the Findora desktop app) on ONNX Runtime. */
 class Clip(ctx: Context) {
     private val env = OrtEnvironment.getEnvironment()
-    private val opts = OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) }
+    private val opts = OrtSession.SessionOptions().apply {
+        setIntraOpNumThreads(4)
+        try {
+            addXnnpack(mapOf("intra_op_num_threads" to "4"))
+        } catch (_: Throwable) { }
+    }
     private val img = env.createSession(copy(ctx, "image.onnx"), opts)
     private val txt = env.createSession(copy(ctx, "text.onnx"), opts)
     private val tok = Tokenizer(ctx.assets.open("vocab.json"), ctx.assets.open("merges.txt"))
