@@ -36,7 +36,9 @@ object Indexer {
             8 -> m.postRotate(-90f)
             else -> return b
         }
-        return Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
+        val rotated = Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
+        if (rotated !== b) b.recycle()
+        return rotated
     }
 
     private fun decode(ctx: Context, id: Long): Bitmap? {
