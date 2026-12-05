@@ -17,7 +17,7 @@ def text_feed():
     rows = [[49406, 320, 1125, 539, 320, 1929, 49407]]  # "a photo of a dog"
     rng = np.random.default_rng(1)
     for _ in range(4):
-        rows.append([49406] + rng.integers(300, 40000, int(rng.integers(4, 12))).tolist() + [49407])
+        rows.append([49406] + rng.integers(300, 40000, int(rng.integers(4, 12))).tolist() +)
     ids = np.full((len(rows), 77), 49407, np.int64); am = np.zeros_like(ids)
     for i, r in enumerate(rows): ids[i, :len(r)] = r; am[i, :len(r)] = 1
     return {"input_ids": ids, "attention_mask": am}
@@ -36,8 +36,12 @@ def image_feed():
 
 
 def agreement(fp32, other, feed, out):
-    a = ort.InferenceSession(fp32, providers=["CPUExecutionProvider"]).run([out], feed)[0]
-    b = ort.InferenceSession(other, providers=["CPUExecutionProvider"]).run([out], feed)[0]
+    sa = ort.InferenceSession(fp32, providers=["CPUExecutionProvider"])
+    sb = ort.InferenceSession(other, providers=["CPUExecutionProvider"])
+    fa = {k: v for k, v in feed.items() if k in {i.name for i in sa.get_inputs()}}
+    fb = {k: v for k, v in feed.items() if k in {i.name for i in sb.get_inputs()}}
+    a = sa.run([out], fa)[0]
+    b = sb.run([out], fb)[0]
     return float(((a * b).sum(1) / np.linalg.norm(a, axis=1) / np.linalg.norm(b, axis=1)).min())
 
 
