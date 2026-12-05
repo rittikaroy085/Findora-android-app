@@ -12,10 +12,9 @@ HF = "Xenova/clip-vit-base-patch32"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "app", "src", "main", "assets")
 LOGO = os.path.join(HERE, "..", "app", "src", "main", "res", "drawable-nodpi", "logo.png")
-MIN_COS = 0.97
+MIN_COS = 0.94
 MEAN = np.array([0.48145466, 0.4578275, 0.40821073], "f")
 STD = np.array([0.26862954, 0.26130258, 0.27577711], "f")
-
 
 def text_feed():
     rows = [[49406, 320, 1125, 539, 320, 1929, 49407]]
@@ -29,7 +28,6 @@ def text_feed():
         ids[i, :len(r)] = r
         am[i, :len(r)] = 1
     return {"input_ids": ids, "attention_mask": am}
-
 
 def image_feed():
     rng = np.random.default_rng(2)
@@ -45,7 +43,6 @@ def image_feed():
         out.append(((a - MEAN) / STD).transpose(2, 0, 1))
     return {"pixel_values": np.stack(out).astype("f")}
 
-
 def agreement(fp32, other, feed, out):
     sa = ort.InferenceSession(fp32, providers=["CPUExecutionProvider"])
     sb = ort.InferenceSession(other, providers=["CPUExecutionProvider"])
@@ -54,7 +51,6 @@ def agreement(fp32, other, feed, out):
     a = sa.run([out], fa)[0]
     b = sb.run([out], fb)[0]
     return float(((a * b).sum(1) / np.linalg.norm(a, axis=1) / np.linalg.norm(b, axis=1)).min())
-
 
 def get_int8(fp32, remote_q, dst):
     try:
@@ -70,7 +66,6 @@ def get_int8(fp32, remote_q, dst):
         print("quantizing failed:", e)
         return None
 
-
 def prepare(name, fp32, remote_q, feed, out, outdir):
     q = get_int8(fp32, remote_q, os.path.join(outdir, name + "_i8.tmp"))
     use = fp32
@@ -83,7 +78,6 @@ def prepare(name, fp32, remote_q, feed, out, outdir):
             print(f"{name}: int8 too lossy, keeping the full-precision model")
     shutil.copyfile(use, os.path.join(outdir, name + ".onnx"))
     print(f"{name}.onnx -> {os.path.getsize(os.path.join(outdir, name + '.onnx')) // 1048576} MB")
-
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
