@@ -1,9 +1,27 @@
 plugins{id("com.android.application");id("org.jetbrains.kotlin.android")}
+val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 android{
  namespace="com.teamnebula.findora";compileSdk=34
- defaultConfig{applicationId="com.teamnebula.findora";minSdk=26;targetSdk=34;versionCode=1;versionName="0.1"
+ defaultConfig{applicationId="com.teamnebula.findora";minSdk=26;targetSdk=34;versionCode=runNumber;versionName="1.$runNumber"
+  buildConfigField("int","BUILD_CODE","$runNumber")
   ndk{abiFilters+=listOf("arm64-v8a","armeabi-v7a")}}
- buildFeatures{compose=true}
+ signingConfigs{
+  create("release"){
+   val p = System.getenv("KEYSTORE_PATH")
+   if (p != null) {
+    storeFile = file(p)
+    storePassword = System.getenv("KEYSTORE_PASSWORD")
+    keyAlias = System.getenv("KEY_ALIAS")
+    keyPassword = System.getenv("KEY_PASSWORD")
+   }
+  }
+ }
+ buildTypes{
+  release{
+   signingConfig = if (System.getenv("KEYSTORE_PATH") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+  }
+ }
+ buildFeatures{compose=true;buildConfig=true}
  composeOptions{kotlinCompilerExtensionVersion="1.5.14"}
  compileOptions{sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17}
  kotlinOptions{jvmTarget="17"}

@@ -1,33 +1,62 @@
 name: Build Findora APK
 on:
-  push: {branches: [main]}
+  push:
+    branches: [main]
   workflow_dispatch: {}
-permissions: {contents: write}
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.11"}
+        with:
+          python-version: "3.11"
       - name: Fetch the CLIP models (same Xenova files as the desktop app)
         run: |
           pip install numpy pillow onnx onnxruntime huggingface_hub
           python scripts/fetch_models.py
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: "17"}
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Restore the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/findora.p12"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/findora.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key found in GitHub secrets. Using a temporary key, so this build cannot update older installs."
+          fi
       - uses: gradle/actions/setup-gradle@v4
-        with: {gradle-version: "8.7"}
-      - run: gradle assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Findora.apk
+        with:
+          gradle-version: "8.7"
+      - name: Build the APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+      - name: Collect release files
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Findora.apk
+          echo "{\"code\": ${{ github.run_number }}, \"sha\": \"${{ github.sha }}\"}" > version.json
       - uses: actions/upload-artifact@v4
-        with: {name: Findora-apk, path: Findora.apk}
+        with:
+          name: Findora-apk
+          path: Findora.apk
       - uses: ncipollo/release-action@v1
         with:
           tag: latest
           name: Findora (latest build)
           body: "Download Findora.apk and install it on an Android phone."
-          artifacts: Findora.apk
+          artifacts: "Findora.apk,version.json"
           allowUpdates: true
           replacesArtifacts: true
           makeLatest: true

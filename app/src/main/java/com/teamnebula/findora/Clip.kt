@@ -10,7 +10,7 @@ import java.nio.LongBuffer
 import kotlin.math.sqrt
 
 /** CLIP ViT-B/32 (Xenova ONNX export, same model as the Findora desktop app) on ONNX Runtime. */
-class Clip(ctx: Context) {
+class Clip(ctx: Context, private val tag: String) {
     private val env = OrtEnvironment.getEnvironment()
     private val opts = OrtSession.SessionOptions().apply {
         setIntraOpNumThreads(4)
@@ -22,12 +22,19 @@ class Clip(ctx: Context) {
     private val txt = env.createSession(copy(ctx, "text.onnx"), opts)
     private val tok = Tokenizer(ctx.assets.open("vocab.json"), ctx.assets.open("merges.txt"))
 
+    /** Copies the model out of the APK, and again whenever the APK ships a different model. */
     private fun copy(ctx: Context, name: String): String {
         val f = File(ctx.filesDir, name)
-        if (!f.exists()) {
+        val stamp = File(ctx.filesDir, "$name.stamp")
+        val assetLen = try { ctx.assets.openFd(name).use { it.length } } catch (_: Throwable) { -1L }
+        val want = "$tag:$assetLen"
+        val ok = f.exists() && stamp.exists() && stamp.readText() == want && (assetLen < 0 || f.length() == assetLen)
+        if (!ok) {
+            f.delete(); stamp.delete()
             val tmp = File(ctx.filesDir, "$name.tmp")
             ctx.assets.open(name).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-            tmp.renameTo(f)
+            if (!tmp.renameTo(f)) throw IllegalStateException("Could not save the model file")
+            stamp.writeText(want)
         }
         return f.absolutePath
     }

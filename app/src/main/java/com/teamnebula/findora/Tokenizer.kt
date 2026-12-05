@@ -1,13 +1,14 @@
 package com.teamnebula.findora
 import org.json.JSONObject
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 
-/** CLIP tokenizer built from the same vocab.json + merges.txt the Findora desktop app uses. */
+/** CLIP tokenizer built from the same vocab.json + merges.txt the Findora desktop app uses. Safe to call from several threads. */
 class Tokenizer(vocabJson: InputStream, mergesTxt: InputStream) {
     private val enc = HashMap<String, Int>()
     private val rank = HashMap<String, Int>()
     private val b2u: Map<Int, Char>
-    private val cache = HashMap<String, List<String>>()
+    private val cache = ConcurrentHashMap<String, List<String>>()
     private val pat = Regex("<\\|startoftext\\|>|<\\|endoftext\\|>|'s|'t|'re|'ve|'m|'ll|'d|[\\p{L}]+|[\\p{N}]|[^\\s\\p{L}\\p{N}]+", RegexOption.IGNORE_CASE)
 
     init {

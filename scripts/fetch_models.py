@@ -1,6 +1,7 @@
 """Prepares the on-device models for the Android app (run by GitHub Actions).
 Downloads the same Xenova/clip-vit-base-patch32 ONNX files the Findora desktop app uses, makes int8 versions to keep
-the app small, checks the int8 versions still agree with the originals, and writes image.onnx / text.onnx to assets/."""
+the app small, checks the int8 versions still agree with the originals, and writes image.onnx / text.onnx to assets/.
+Also writes model_tag.txt: the app uses it to know which image model produced the saved embeddings."""
 import argparse
 import os
 import shutil
@@ -16,6 +17,7 @@ MIN_COS = 0.85
 MEAN = np.array([0.48145466, 0.4578275, 0.40821073], "f")
 STD = np.array([0.26862954, 0.26130258, 0.27577711], "f")
 
+
 def text_feed():
     rows = [[49406, 320, 1125, 539, 320, 1929, 49407]]
     rng = np.random.default_rng(1)
@@ -28,6 +30,7 @@ def text_feed():
         ids[i, :len(r)] = r
         am[i, :len(r)] = 1
     return {"input_ids": ids, "attention_mask": am}
+
 
 def image_feed():
     rng = np.random.default_rng(2)
@@ -43,6 +46,7 @@ def image_feed():
         out.append(((a - MEAN) / STD).transpose(2, 0, 1))
     return {"pixel_values": np.stack(out).astype("f")}
 
+
 def agreement(fp32, other, feed, out):
     sa = ort.InferenceSession(fp32, providers=["CPUExecutionProvider"])
     sb = ort.InferenceSession(other, providers=["CPUExecutionProvider"])
@@ -51,6 +55,7 @@ def agreement(fp32, other, feed, out):
     a = sa.run([out], fa)[0]
     b = sb.run([out], fb)[0]
     return float(((a * b).sum(1) / np.linalg.norm(a, axis=1) / np.linalg.norm(b, axis=1)).min())
+
 
 def get_int8(fp32, remote_q, dst):
     try:
@@ -66,18 +71,27 @@ def get_int8(fp32, remote_q, dst):
         print("quantizing failed:", e)
         return None
 
+
 def prepare(name, fp32, remote_q, feed, out, outdir):
+    """Returns True when the small int8 model was used."""
     q = get_int8(fp32, remote_q, os.path.join(outdir, name + "_i8.tmp"))
     use = fp32
+    used_int8 = False
     if q:
         c = agreement(fp32, q, feed, out)
         print(f"{name}: int8 vs fp32 worst-case cosine {c:.4f}")
         if c >= MIN_COS:
             use = q
+            used_int8 = True
         else:
             print(f"{name}: int8 too lossy, keeping the full-precision model")
     shutil.copyfile(use, os.path.join(outdir, name + ".onnx"))
     print(f"{name}.onnx -> {os.path.getsize(os.path.join(outdir, name + '.onnx')) // 1048576} MB")
+    tmp = os.path.join(outdir, name + "_i8.tmp")
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    return used_int8
+
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -94,7 +108,11 @@ if __name__ == "__main__":
         return hf_hub_download(HF, remote)
 
     prepare("text", get(a.text, "onnx/text_model.onnx"), "onnx/text_model_quantized.onnx", text_feed(), "text_embeds", a.out)
-    prepare("image", get(a.vision, "onnx/vision_model.onnx"), "onnx/vision_model_quantized.onnx", image_feed(), "image_embeds", a.out)
+    img_int8 = prepare("image", get(a.vision, "onnx/vision_model.onnx"), "onnx/vision_model_quantized.onnx", image_feed(), "image_embeds", a.out)
+    tag = "xenova-b32-image-" + ("int8" if img_int8 else "fp32")
+    with open(os.path.join(a.out, "model_tag.txt"), "w") as f:
+        f.write(tag)
+    print("model tag:", tag)
     for f in ("vocab.json", "merges.txt"):
         if not os.path.exists(os.path.join(a.out, f)):
             raise SystemExit(f + " is missing from assets/")
