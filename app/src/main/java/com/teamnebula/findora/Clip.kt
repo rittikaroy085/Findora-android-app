@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** CLIP ViT-B/32 (Xenova ONNX export, same model as the Findora desktop app) on ONNX Runtime. */
@@ -72,9 +71,14 @@ class Clip(ctx: Context) {
         val ids = LongArray(n * 77) { 49407L }; val mask = LongArray(n * 77)
         prompts.forEachIndexed { r, p -> val e = tok.encode(p); for (i in e.indices) { ids[r * 77 + i] = e[i].toLong(); mask[r * 77 + i] = 1L } }
         val shape = longArrayOf(n.toLong(), 77)
+        val expected = txt.inputNames
         OnnxTensor.createTensor(env, LongBuffer.wrap(ids), shape).use { a ->
             OnnxTensor.createTensor(env, LongBuffer.wrap(mask), shape).use { m ->
-                txt.run(mapOf("input_ids" to a, "attention_mask" to m), setOf("text_embeds")).use { res ->
+                val feed = buildMap {
+                    if ("input_ids" in expected) put("input_ids", a)
+                    if ("attention_mask" in expected) put("attention_mask", m)
+                }
+                txt.run(feed, setOf("text_embeds")).use { res ->
                     val rows = (res[0].value as Array<FloatArray>).map { norm(it) }
                     val mean = FloatArray(rows[0].size) { i -> rows.sumOf { it[i].toDouble() }.toFloat() / rows.size }
                     return norm(mean)
